@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ISO → Emoji drapeau</title>
+  <style>
+    :root { --radius: 14px; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 0; padding: 0; background: #f6f7fb; color: #222;
+      display: grid; min-height: 100svh; place-items: center;
+    }
+    .card {
+      background: #fff; width: min(680px, 92vw); padding: 22px 22px 18px;
+      border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0,0,0,.08);
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 6px; }
+    p.help { margin: 0 0 16px; color: #555; }
+    .row { display: grid; gap: 12px; grid-template-columns: 1fr auto; align-items: end; }
+    label { font-size: .95rem; color: #333; display: block; margin: 10px 0 6px; }
+    input[type="text"] {
+      width: 100%; padding: 14px 12px; font-size: 1.1rem; letter-spacing: 1px;
+      border: 1px solid #d7d9e0; border-radius: 10px; outline: none; transition: .15s border-color, .15s box-shadow;
+      text-transform: uppercase;
+    }
+    input[type="text"]:focus { border-color: #4b7cff; box-shadow: 0 0 0 4px rgba(75,124,255,.12); }
+    .btn {
+      padding: 12px 16px; border: 0; border-radius: 10px; cursor: pointer; font-weight: 600;
+      background: #4b7cff; color: #fff; transition: transform .04s ease, filter .15s;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn.secondary { background: #e9ecf8; color: #1d2a57; }
+    .output {
+      margin-top: 14px; display: grid; gap: 10px; grid-template-columns: 1fr auto; align-items: center;
+      padding: 14px; border: 1px dashed #cfd3e2; border-radius: 10px; background: #fbfcff;
+    }
+    .flag {
+      font-size: clamp(42px, 10vw, 88px); line-height: 1; text-align: center;
+    }
+    .status { color: #666; font-size: .92rem; }
+    .examples { margin-top: 12px; font-size: .92rem; color: #555; }
+    .examples code { background: #f1f3f8; padding: 2px 6px; border-radius: 8px; }
+    footer { margin-top: 10px; font-size: .8rem; color: #7a8095; text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="card" role="region" aria-labelledby="title">
+    <h1 id="title">Convertisseur ISO → Emoji de drapeau</h1>
+    <p class="help">
+      Entre un code ISO 3166-1 (pays, ex. <code>FR</code>, <code>US</code>)  
+      ou une subdivision ISO 3166-2 <br>(<code>GB-SCT</code> = Écosse, <code>GB-WLS</code> = Pays de Galles, <code>GB-ENG</code> = Angleterre).
+    </p>
+
+    <label for="iso">Code ISO</label>
+    <div class="row">
+      <input id="iso" name="iso" type="text" inputmode="latin" autocomplete="off" placeholder="FR ou GB-SCT" aria-describedby="hint">
+      <button id="btnConvert" class="btn" type="button" aria-label="Convertir">Convertir</button>
+    </div>
+    <div id="hint" class="examples">⚠️ La majorité des subdivisions ISO-3166-2 n’ont pas d’emoji officiel.</div>
+
+    <div class="output" aria-live="polite" aria-atomic="true">
+      <div id="flag" class="flag" role="img" aria-label="Emoji drapeau">⛳️</div>
+      <div class="right">
+        <button id="btnCopy" class="btn secondary" type="button">Copier le drapeau</button>
+        <div id="status" class="status">Résultat affiché ici.</div>
+      </div>
+    </div>
+
+    <footer>Supporte ISO-3166-1 (pays) et 3 subdivisions Unicode (Écosse, Pays de Galles, Angleterre).</footer>
+  </main>
+
+  <script>
+    // --- Pays ISO 3166-1 ---
+    function isoToEmoji (code) {
+      return code
+        .split('')
+        .map(letter => letter.charCodeAt(0) % 32 + 0x1F1E5)
+        .map(emojiCode => String.fromCodePoint(emojiCode))
+        .join('')
+    }
+
+    // --- Subdivisions supportées (Unicode a défini seulement ces 3) ---
+    const subdivisionMap = {
+      "GB-SCT": "🏴", // Écosse
+      "GB-WLS": "🏴", // Pays de Galles
+      "GB-ENG": "🏴"  // Angleterre
+    };
+
+    // --- Gestion UI ---
+    const $ = sel => document.querySelector(sel);
+    const isoInput = $('#iso');
+    const flagEl = $('#flag');
+    const statusEl = $('#status');
+    const btnConvert = $('#btnConvert');
+    const btnCopy = $('#btnCopy');
+
+    function sanitize(value) {
+      return (value || '')
+        .normalize('NFKD')
+        .replace(/[^A-Za-z-]/g, '')
+        .toUpperCase();
+    }
+
+    function updateFlag() {
+      const code = sanitize(isoInput.value);
+      isoInput.value = code;
+
+      if (!code) {
+        flagEl.textContent = '⛳️';
+        statusEl.textContent = 'Entre un code ISO 3166-1 (FR, US) ou 3166-2 (GB-SCT).';
+        return;
+      }
+
+      if (subdivisionMap[code]) {
+        const flag = subdivisionMap[code];
+        flagEl.textContent = flag;
+        statusEl.textContent = `Subdivision ${code} → ${flag}`;
+      } else if (code.length === 2) {
+        const flag = isoToEmoji(code);
+        flagEl.textContent = flag;
+        statusEl.textContent = `Pays ${code} → ${flag}`;
+      } else if (code.includes('-')) {
+        flagEl.textContent = '❓';
+        statusEl.textContent = `Pas d’emoji officiel Unicode pour ${code}`;
+      } else {
+        flagEl.textContent = '❓';
+        statusEl.textContent = 'Code ISO invalide.';
+      }
+    }
+
+    btnConvert.addEventListener('click', updateFlag);
+    isoInput.addEventListener('input', updateFlag);
+    isoInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); updateFlag(); }});
+
+    btnCopy.addEventListener('click', async () => {
+      const toCopy = flagEl.textContent || '';
+      try {
+        await navigator.clipboard.writeText(toCopy);
+        statusEl.textContent = 'Emoji copié ✅';
+      } catch {
+        statusEl.textContent = 'Impossible de copier automatiquement.';
+      }
+    });
+
+    // Valeur par défaut
+    isoInput.value = 'FR';
+    updateFlag();
+  </script>
+</body>
+</html>
